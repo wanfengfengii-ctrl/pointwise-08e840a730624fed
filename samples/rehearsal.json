@@ -1,0 +1,22 @@
+{
+  "sources": [
+    {"clip": "A", "title": "正段", "revision": "a1", "beats": 8},
+    {"clip": "B", "title": "带班提示", "revision": "b1", "beats": 3},
+    {"clip": "C", "title": "现场短提示", "revision": "c1", "beats": 2}
+  ],
+  "issue": {
+    "title": "社区剧场试排",
+    "clips": [
+      {"clip": "A", "revision": "a1", "ranges": [
+        {"name": "开场", "first": 1, "last": 5},
+        {"name": "结尾", "first": 7, "last": 8}
+      ]},
+      {"clip": "B", "revision": "b1", "ranges": [
+        {"name": "带班", "first": 1, "last": 3}
+      ]},
+      {"clip": "C", "revision": "c1", "ranges": [
+        {"name": "短提示", "first": 1, "last": 2}
+      ]}
+    ]
+  }
+}
