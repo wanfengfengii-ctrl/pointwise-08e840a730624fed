@@ -11,6 +11,8 @@ from urllib.parse import parse_qsl, urlsplit
 from desk.queue import queue
 from desk.reconcile import command, order
 from floor.link import running_floor
+from paired.groups import group_view, is_paired_scene, open_paired_rehearsal
+from paired.steps import step as paired_step
 from playout.clock import tick
 from program.clips import register_clip
 from program.issues import publish
@@ -42,8 +44,9 @@ def initialize_rehearsal(path):
             db.execute('INSERT INTO seeded VALUES (1)')
 
 
-POST_ROUTES = {'/publish', '/queue', '/command', '/tick', '/close'}
-GET_ROUTES = {'/order', '/book'}
+POST_ROUTES = {'/publish', '/queue', '/command', '/tick', '/close',
+               '/paired-rehearsal', '/paired-step'}
+GET_ROUTES = {'/order', '/book', '/paired-rehearsal'}
 
 
 def dispatch(db, link, method, route, value):
@@ -56,8 +59,18 @@ def dispatch(db, link, method, route, value):
             return 201, asdict(publish(db, value.get('title'), value.get('clips')))
     if route == '/book':
         return 200, book(db, text(value.get('handoff'), 'handoff'))
+    if route == '/paired-rehearsal':
+        if method == 'GET':
+            return 200, group_view(db, text(value.get('scene'), 'scene'))
+        return open_paired_rehearsal(
+            db, value.get('scene'), value.get('left'), value.get('right'), value.get('anchor'))
+    if route == '/paired-step':
+        return paired_step(db, value.get('scene'), value.get('lane'),
+                           value.get('request'), value.get('expected_position'))
 
     scene = text(value.get('scene'), 'scene')
+    if route in ('/queue', '/command', '/tick') and is_paired_scene(db, scene):
+        raise Problem(409, 'paired rehearsal scenes reject ordinary queue, command and tick requests')
     if route == '/queue':
         issue = identifier(value.get('issue'), 'issue')
         clip = text(value.get('clip'), 'clip')

@@ -41,10 +41,12 @@ def _unplayed_ranges(layout, played):
             yield _gap(span, position, span.end_position)
 
 
-def compute_coverage(evidence):
+def compute_coverage(evidence, extra_positions=None):
     played_by_occurrence = defaultdict(set)
     for event in evidence.events:
         played_by_occurrence[event.occurrence].add(event.position)
+    for occurrence, position in extra_positions or ():
+        played_by_occurrence[occurrence].add(position)
     coverage = []
     for occurrence in evidence.occurrences:
         layout = occurrence.layout
@@ -61,4 +63,23 @@ def build_book_body(evidence):
         'scene': evidence.scene,
         'events': [asdict(event) for event in evidence.events],
         'coverage': [asdict(item) for item in compute_coverage(evidence)],
+    }
+
+
+def build_paired_book_body(evidence, read_credits):
+    events = []
+    extra_positions = []
+    for event in evidence.events:
+        row = asdict(event)
+        credits = read_credits(evidence.scene, event.sequence)
+        if credits:
+            row['credits'] = credits
+            extra_positions.extend(
+                (entry['occurrence'], entry['position']) for entry in credits
+            )
+        events.append(row)
+    return {
+        'scene': evidence.scene,
+        'events': events,
+        'coverage': [asdict(item) for item in compute_coverage(evidence, extra_positions)],
     }

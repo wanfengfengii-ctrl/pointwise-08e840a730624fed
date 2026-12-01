@@ -125,4 +125,60 @@ def create_schema(db):
             number INTEGER PRIMARY KEY, handoff TEXT NOT NULL UNIQUE,
             scene TEXT NOT NULL UNIQUE, request TEXT NOT NULL, payload TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS paired_groups (
+            scene TEXT PRIMARY KEY,
+            "group" INTEGER NOT NULL UNIQUE,
+            policy TEXT NOT NULL CHECK (policy IN ('wait', 'assist')),
+            left_occurrence INTEGER NOT NULL,
+            right_occurrence INTEGER NOT NULL,
+            left_anchor INTEGER NOT NULL CHECK (left_anchor > 0),
+            right_anchor INTEGER NOT NULL CHECK (right_anchor > 0),
+            left_claimed INTEGER NOT NULL DEFAULT 0 CHECK (left_claimed IN (0, 1)),
+            right_claimed INTEGER NOT NULL DEFAULT 0 CHECK (right_claimed IN (0, 1)),
+            shared_sequence INTEGER,
+            FOREIGN KEY (scene, left_occurrence) REFERENCES queue_items(scene, occurrence),
+            FOREIGN KEY (scene, right_occurrence) REFERENCES queue_items(scene, occurrence)
+        );
+        CREATE TABLE IF NOT EXISTS paired_cursors (
+            scene TEXT NOT NULL,
+            lane TEXT NOT NULL CHECK (lane IN ('left', 'right')),
+            occurrence INTEGER NOT NULL,
+            next_position INTEGER NOT NULL CHECK (next_position > 0),
+            PRIMARY KEY (scene, lane),
+            FOREIGN KEY (scene, occurrence) REFERENCES queue_items(scene, occurrence)
+        );
+        CREATE TABLE IF NOT EXISTS paired_audio_events (
+            scene TEXT NOT NULL, sequence INTEGER NOT NULL, occurrence INTEGER NOT NULL,
+            issue INTEGER NOT NULL REFERENCES issues(issue), clip TEXT NOT NULL,
+            revision TEXT NOT NULL, section TEXT NOT NULL, position INTEGER NOT NULL,
+            source_beat INTEGER NOT NULL,
+            PRIMARY KEY (scene, sequence), UNIQUE (scene, occurrence, position),
+            FOREIGN KEY (scene, occurrence) REFERENCES queue_items(scene, occurrence),
+            FOREIGN KEY (clip, revision) REFERENCES revisions(clip, revision)
+        );
+        CREATE TABLE IF NOT EXISTS paired_credits (
+            scene TEXT NOT NULL,
+            sequence INTEGER NOT NULL,
+            lane TEXT NOT NULL CHECK (lane IN ('left', 'right')),
+            occurrence INTEGER NOT NULL,
+            position INTEGER NOT NULL,
+            PRIMARY KEY (scene, sequence, lane),
+            FOREIGN KEY (scene, sequence) REFERENCES paired_audio_events(scene, sequence)
+        );
+        CREATE TABLE IF NOT EXISTS paired_requests (
+            scene TEXT NOT NULL,
+            request TEXT NOT NULL,
+            lane TEXT NOT NULL CHECK (lane IN ('left', 'right')),
+            expected_position INTEGER NOT NULL CHECK (expected_position > 0),
+            state TEXT NOT NULL CHECK (state IN ('registered', 'pending', 'confirmed')),
+            PRIMARY KEY (scene, request)
+        );
+        CREATE TABLE IF NOT EXISTS paired_receipts (
+            scene TEXT NOT NULL,
+            request TEXT NOT NULL,
+            http_status INTEGER NOT NULL,
+            payload TEXT NOT NULL,
+            PRIMARY KEY (scene, request),
+            FOREIGN KEY (scene, request) REFERENCES paired_requests(scene, request)
+        );
     ''')
